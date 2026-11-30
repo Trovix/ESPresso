@@ -115,13 +115,16 @@ async function installMac(): Promise<boolean> {
     },
   });
   if (moved) return false; // Electron quits and relaunches the moved app itself.
-  if (running)
+  if (running) {
     await dialog.showMessageBox({
       type: 'info',
       message: 'Close the installed ESPresso before updating.',
       detail:
         'Save your work, close the other copy, then reopen this download to finish installing.',
     });
+    app.quit();
+    return false;
+  }
   return true;
 }
 
@@ -158,7 +161,7 @@ export async function offerInstallation(): Promise<boolean> {
           : 'Install ESPresso on this computer?',
       detail: useExisting
         ? 'Open your installed copy, or keep running this download.'
-        : `Install in ${where.root} and add ESPresso to your ${process.platform === 'win32' ? 'Start menu' : 'app launcher'}. Your settings, libraries, templates and projects will stay where they are.`,
+        : `${existing ? '' : 'Save your work and close any older ESPresso windows first. '}Install in ${where.root} and add ESPresso to your ${process.platform === 'win32' ? 'Start menu' : 'app launcher'}. Your settings, libraries, templates and projects will stay where they are.`,
       buttons: [
         useExisting
           ? 'Open installed copy'

@@ -427,9 +427,9 @@ test('macOS asks the user to close a running installed copy without replacing it
     assert.equal(conflictHandler('existsAndRunning'), false);
     return false;
   };
-  assert.equal(await controller.offerInstallation(), true);
+  assert.equal(await controller.offerInstallation(), false);
   assert.match(runtime.prompts.at(-1).message, /Close the installed ESPresso/);
-  assert.equal(runtime.quit, 0);
+  assert.equal(runtime.quit, 1);
   assert.equal(runtime.relaunches.length, 0);
 });
 

@@ -34,6 +34,8 @@ The packaged app checks GitHub for a newer stable release for its OS and CPU arc
 
 Open the downloaded release and choose **Install ESPresso** (or **Update ESPresso**) to put it in a permanent application folder. Windows adds a Start menu entry; Linux adds an app launcher entry; both offer a desktop shortcut. macOS moves the app to Applications. **Keep using portable** skips installation for that downloaded version.
 
+When upgrading from a release before this install flow, save your work and close the old ESPresso window first. Subsequent managed updates offer a restart and keep the usual save-before-closing checks.
+
 Existing settings and recovery data keep their current locations, as do the libraries and task templates in `Documents/ESPresso`. New bundled definitions are added on upgrade without overwriting customised definitions. Once the installed copy boots, it removes its downloaded application copy from Downloads and cleans up old managed versions which are no longer running. Downloaded archives and user documents are left alone.
 
 ## Run from source
