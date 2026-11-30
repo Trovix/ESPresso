@@ -3,6 +3,16 @@ SETUP GUIDE FOR LINUX
 ===================================================================
 Just something I made, for future users and myself:)
 
+Current releases offer automatic setup: extract the archive, run
+espresso-desktop, then choose "Install ESPresso". This moves the application
+out of Downloads and adds it to your app launcher, with an optional desktop
+shortcut. Open a newer download and choose "Update ESPresso" to update.
+Existing settings, libraries and templates are preserved.
+
+If your desktop asks whether to allow launching the shortcut, approve the
+ESPresso shortcut you just created. The manual steps below remain available
+for users who choose "Keep using portable".
+
 note-'ver' in directories will refer to the specific version being used
 -so make sure it aligns when using these steps
 

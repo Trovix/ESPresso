@@ -35,6 +35,13 @@ import { openFolder } from './open-folder';
 import { developerTools, openInEditor } from './developer-tools';
 import { checkForUpdate } from './updates';
 import type { AppUpdate } from '../src/model';
+import {
+  finishInstallation,
+  installedRestart,
+  launchedExecutable,
+  offerInstallation,
+  trackInstalledProcess,
+} from './installation';
 
 let window: BrowserWindow;
 let currentPath: string | null = null;
@@ -46,6 +53,8 @@ let pendingRecovery: Project | null = null;
 let recoveryWriteError = '';
 let dirty = false,
   closing = false;
+let restartExecutable: string | null = null;
+let restartPromptOpen = false;
 const entry = path.resolve(__dirname, '../dist/index.html');
 if (process.env.ESPRESSO_TEST_DATA)
   app.setPath('userData', process.env.ESPRESSO_TEST_DATA);
@@ -120,7 +129,48 @@ function register(name: string, fn: (...args: any[]) => unknown) {
     return fn(...args);
   });
 }
-app.whenReady().then(() => {
+app.whenReady().then(async () => {
+  if (!(await offerInstallation())) return;
+  if (
+    !app.requestSingleInstanceLock({
+      executable: launchedExecutable(),
+      version: app.getVersion(),
+    })
+  ) {
+    app.quit();
+    return;
+  }
+  await trackInstalledProcess();
+  app.on('second-instance', async (_event, _argv, _directory, data) => {
+    if (!window || window.isDestroyed()) return;
+    if (window.isMinimized()) window.restore();
+    window.show();
+    window.focus();
+    if (restartPromptOpen || !data || typeof data !== 'object') return;
+    const incoming = data as Record<string, unknown>;
+    restartPromptOpen = true;
+    try {
+      const executable = await installedRestart(
+        incoming.executable,
+        incoming.version,
+      );
+      if (!executable) return;
+      const answer = await dialog.showMessageBox(window, {
+        type: 'question',
+        message: `ESPresso ${incoming.version} is installed. Restart to finish updating?`,
+        detail: 'You will be asked to save any unsaved layout before closing.',
+        buttons: ['Restart ESPresso', 'Later'],
+        defaultId: 0,
+        cancelId: 1,
+      });
+      if (answer.response === 0) {
+        restartExecutable = executable;
+        window.close();
+      }
+    } finally {
+      restartPromptOpen = false;
+    }
+  });
   const preferencesPath = path.join(app.getPath('userData'), 'appearance.json');
   let appearance = defaultAppearance;
   try {
@@ -217,6 +267,7 @@ app.whenReady().then(() => {
   });
   register('boot', async () => {
     const r = await newProject();
+    void finishInstallation().catch(() => {});
     pendingRecovery = null;
     recoveryWriteError = '';
     if (existsSync(autosave())) {
@@ -479,6 +530,7 @@ app.whenReady().then(() => {
   window.webContents.on('will-prevent-unload', () => {
     // A cancelled library-form close must leave normal save-on-close checks active.
     closing = false;
+    restartExecutable = null;
   });
   window.on('close', (event) => {
     if (closing) return;
@@ -494,15 +546,22 @@ app.whenReady().then(() => {
           defaultId: 0,
           cancelId: 2,
         });
-        if (answer.response === 2) return;
+        if (answer.response === 2) {
+          restartExecutable = null;
+          return;
+        }
         try {
-          if (answer.response === 0 && !(await save(latest!))) return;
+          if (answer.response === 0 && !(await save(latest!))) {
+            restartExecutable = null;
+            return;
+          }
           await draftChain;
           if (answer.response === 1 && baseline && !recoveryWriteError)
             await native({ op: 'save', project: baseline, path: autosave() });
           closing = true;
           window.close();
         } catch (e) {
+          restartExecutable = null;
           await dialog.showMessageBox(window, {
             type: 'error',
             message: 'Could not save layout',
@@ -514,6 +573,10 @@ app.whenReady().then(() => {
   });
   window.once('ready-to-show', () => {
     if (!process.env.ESPRESSO_TEST_HEADLESS) window.show();
+  });
+  window.once('closed', () => {
+    if (restartExecutable)
+      app.relaunch({ execPath: restartExecutable, args: [] });
   });
   void window.loadFile(entry);
 });

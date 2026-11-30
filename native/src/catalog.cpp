@@ -63,21 +63,64 @@ json handle_catalog(const json &request)
     const std::string op = request.at("op");
     if (op == "catalog-seed")
     {
-        if (!fs::exists(folder / ".initialized"))
+        require(has_string(request, "source", 32000), "A defaults folder is required.");
+        const auto history_file = folder / ".bundled-defaults";
+        std::set<std::string> seen;
+        if (fs::exists(history_file))
         {
-            require(has_string(request, "source", 32000), "A defaults folder is required.");
-            for (const auto &file :
-                 fs::directory_iterator(fs::u8path(request["source"].get<std::string>())))
+            const auto history = json::parse(read_file(history_file));
+            require(history.is_array(), "Invalid bundled defaults history.");
+            for (const auto &name : history)
             {
-                require(file.is_regular_file() && !file.is_symlink(),
-                        "Default entries must be regular files.");
-                const auto destination = folder / file.path().filename();
-                if (!fs::exists(destination))
-                    atomic_save(destination, read_file(file.path()));
+                require(name.is_string(), "Invalid bundled defaults history.");
+                seen.insert(name.get<std::string>());
             }
-            atomic_save(folder / ".initialized",
-                        "Defaults installed. Deleted entries stay deleted.\n");
         }
+        else if (fs::exists(folder / ".initialized"))
+            // Releases through 2.0.0 seeded these once. Do not restore a default
+            // which an existing user intentionally removed before upgrading.
+            seen = {"README.txt", "can.espresso-task.json", "msm-can.espresso-library.json"};
+        std::set<std::string> existing_ids;
+        for (const auto &file : fs::directory_iterator(folder))
+            if (file.path().extension() == ".json" && file.is_regular_file() &&
+                !file.is_symlink())
+                try
+                {
+                    const auto entry = json::parse(read_file(file.path()));
+                    if (has_string(entry, "id"))
+                        existing_ids.insert(entry["id"].get<std::string>());
+                }
+                catch (const std::exception &)
+                {
+                    // Catalog loading reports invalid user files without replacing them.
+                }
+        for (const auto &file :
+             fs::directory_iterator(fs::u8path(request["source"].get<std::string>())))
+        {
+            require(file.is_regular_file() && !file.is_symlink(),
+                    "Default entries must be regular files.");
+            const auto name = file.path().filename().u8string();
+            if (seen.count(name))
+                continue;
+            const auto text = read_file(file.path());
+            std::string id;
+            if (file.path().extension() == ".json")
+            {
+                const auto entry = json::parse(text);
+                if (has_string(entry, "id"))
+                    id = entry["id"].get<std::string>();
+            }
+            const auto destination = folder / file.path().filename();
+            if (!fs::exists(destination) && (id.empty() || !existing_ids.count(id)))
+            {
+                atomic_save(destination, text);
+                if (!id.empty())
+                    existing_ids.insert(id);
+            }
+            seen.insert(name);
+        }
+        atomic_save(history_file, json(seen).dump(2) + "\n");
+        atomic_save(folder / ".initialized", "Defaults installed. Deleted entries stay deleted.\n");
         return {{"ready", true}};
     }
     const std::string kind = request.value("kind", "");
