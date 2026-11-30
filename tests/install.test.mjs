@@ -401,6 +401,32 @@ test('macOS uses the native Applications move and leaves portable choice alone',
   assert.equal(runtime.prompts.length, 1);
 });
 
+test('macOS asks the user to close a running installed copy without replacing it', async (t) => {
+  const { runtime, controller } = await startup(t, 'darwin');
+  runtime.responses.push({ response: 0 });
+  runtime.app.moveToApplicationsFolder = ({ conflictHandler }) => {
+    assert.equal(conflictHandler('existsAndRunning'), false);
+    return false;
+  };
+  assert.equal(await controller.offerInstallation(), true);
+  assert.match(runtime.prompts.at(-1).message, /Close the installed ESPresso/);
+  assert.equal(runtime.quit, 0);
+  assert.equal(runtime.relaunches.length, 0);
+});
+
+test('failed installation reports the error and keeps the downloaded copy usable', async (t) => {
+  const { runtime, controller } = await startup(t);
+  await fs.rm(
+    path.join(path.dirname(runtime.executable), 'resources', 'app.asar'),
+  );
+  runtime.responses.push({ response: 0, checkboxChecked: true });
+  assert.equal(await controller.offerInstallation(), true);
+  assert.equal(runtime.prompts.at(-1).message, 'Could not install ESPresso');
+  assert.equal(runtime.quit, 0);
+  assert.equal(runtime.relaunches.length, 0);
+  assert.ok(await fs.stat(runtime.executable));
+});
+
 test('development builds and existing packaged tests do not install or prompt', async (t) => {
   const { runtime, controller } = await startup(t);
   runtime.packaged = false;

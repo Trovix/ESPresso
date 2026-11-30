@@ -37,7 +37,7 @@ try {
     format: 'esm',
     platform: 'node',
   });
-  const { installLocations } = await import(
+  const { installCopy, installLocations } = await import(
     `data:text/javascript;base64,${Buffer.from(compiled.outputFiles[0].text).toString('base64')}`
   );
   const locations = installLocations(
@@ -59,6 +59,26 @@ try {
     path.join(locations.root, 'installation.json'),
     JSON.stringify({ version: '9.0.0', executable, desktopShortcut: false }),
   );
+  if (process.platform === 'win32') {
+    const shortcut = path.join(directory, 'ESPresso.lnk');
+    const target = await app.evaluate(
+      ({ shell }, { shortcut, executable }) => {
+        if (
+          !shell.writeShortcutLink(shortcut, 'create', {
+            target: executable,
+            cwd: process.getBuiltinModule('node:path').dirname(executable),
+            description: 'ESPresso',
+            icon: executable,
+            iconIndex: 0,
+          })
+        )
+          throw new Error('Native Windows shortcut creation failed.');
+        return shell.readShortcutLink(shortcut).target;
+      },
+      { shortcut, executable },
+    );
+    assert.equal(target, executable);
+  }
   await app.evaluate(({ app, dialog }, output) => {
     const fs = process.getBuiltinModule('node:fs');
     globalThis.restartPrompts = 0;
@@ -99,6 +119,81 @@ try {
       execPath: executable,
       args: [],
     });
+  }
+  if (process.platform === 'linux' && process.env.ESPRESSO_E2E_BINARY) {
+    await app.close().catch(() => {});
+    const originalBinary = process.env.ESPRESSO_E2E_BINARY;
+    const managed = {
+      ...locations,
+      root: path.join(directory, 'managed'),
+      applications: path.join(directory, 'launchers'),
+    };
+    const installed = await installCopy({
+      platform: 'linux',
+      version: JSON.parse(fs.readFileSync('package.json', 'utf8')).version,
+      source: path.dirname(originalBinary),
+      locations: managed,
+      desktopShortcut: false,
+    });
+    const migratedProfile = path.join(directory, 'migrated-profile');
+    const libraries = path.join(migratedProfile, 'Libraries');
+    fs.mkdirSync(libraries, { recursive: true });
+    fs.writeFileSync(
+      path.join(libraries, '.initialized'),
+      'Legacy library catalog',
+    );
+    const custom = JSON.parse(
+      fs.readFileSync(
+        'defaults/libraries/msm-can.espresso-library.json',
+        'utf8',
+      ),
+    );
+    custom.id = 'my-library';
+    custom.name = 'My_library';
+    fs.writeFileSync(
+      path.join(libraries, 'custom.json'),
+      JSON.stringify(custom),
+    );
+    process.env.ESPRESSO_E2E_BINARY = installed.executable;
+    let copied;
+    try {
+      copied = await launchDesktop({
+        env: { ...env, ESPRESSO_TEST_DATA: migratedProfile },
+      });
+      const installedPage = await copied.firstWindow();
+      await expect(installedPage.locator('.project-label')).toHaveText(
+        'New layout',
+      );
+      await installedPage
+        .locator('.tabs')
+        .getByRole('button', { name: 'Libraries', exact: true })
+        .click();
+      await expect(
+        installedPage.getByRole('button', {
+          name: 'Remove library MSM_SPI',
+          exact: true,
+        }),
+      ).toBeVisible();
+      await expect(
+        installedPage.getByRole('button', {
+          name: 'Remove library My_library',
+          exact: true,
+        }),
+      ).toBeVisible();
+      assert.equal(
+        fs.existsSync(path.join(libraries, 'msm-can.espresso-library.json')),
+        false,
+      );
+      assert.equal(
+        JSON.parse(fs.readFileSync(path.join(libraries, 'custom.json'), 'utf8'))
+          .name,
+        'My_library',
+      );
+    } finally {
+      process.env.ESPRESSO_E2E_BINARY = originalBinary;
+      await copied?.evaluate(({ app }) => app.exit(0)).catch(() => {});
+      await copied?.close().catch(() => {});
+    }
   }
   console.log(JSON.stringify({ installRestartProtectsUnsavedLayout: true }));
 } finally {
