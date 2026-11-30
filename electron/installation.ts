@@ -5,6 +5,7 @@ import path from 'node:path';
 import os from 'node:os';
 import {
   atomicWrite,
+  canonicalPath,
   compareVersions,
   inside,
   installCopy,
@@ -12,6 +13,7 @@ import {
   markRunning,
   pruneInstalled,
   readInstalled,
+  samePath,
 } from './install';
 
 const locations = () =>
@@ -135,7 +137,13 @@ export async function offerInstallation(): Promise<boolean> {
       return true;
     const where = locations();
     const source = launchedExecutable();
-    if (inside(path.join(where.root, 'versions'), source)) return true;
+    if (
+      inside(
+        await canonicalPath(path.join(where.root, 'versions')),
+        await canonicalPath(source),
+      )
+    )
+      return true;
     if (await wasDismissed(source)) return true;
     const existing = await readInstalled(where);
     const useExisting =
@@ -213,7 +221,8 @@ export async function installedRestart(
   )
     return null;
   const installed = await readInstalled(locations());
-  return installed?.executable === executable &&
+  return installed &&
+    (await samePath(installed.executable, executable)) &&
     installed.version === version &&
     compareVersions(version, app.getVersion()) > 0
     ? executable
@@ -245,7 +254,7 @@ export async function finishInstallation() {
   const installed = await readInstalled(where);
   if (
     !installed ||
-    path.resolve(installed.executable) !== path.resolve(launchedExecutable())
+    !(await samePath(installed.executable, launchedExecutable()))
   )
     return;
   const source = installed.cleanup;

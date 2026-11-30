@@ -138,6 +138,25 @@ test('desktop shortcuts are optional and receipt paths cannot escape the install
   );
 });
 
+test('installation detection and cleanup recognise alternate paths to the same executable', async (t) => {
+  const f = await fixture(t);
+  const current = await install.installCopy(installedOptions(f));
+  const alias = path.join(f.root, 'application-alias');
+  await fs.symlink(
+    f.locations.root,
+    alias,
+    process.platform === 'win32' ? 'junction' : 'dir',
+  );
+  const executable = path.join(
+    alias,
+    path.relative(f.locations.root, current.executable),
+  );
+  assert.equal(await install.samePath(current.executable, executable), true);
+  assert.ok(await install.markRunning(f.locations, executable));
+  await install.pruneInstalled(f.locations, executable, () => false);
+  assert.ok(await fs.stat(current.executable));
+});
+
 test('cleanup removes only owned inactive versions after the installed copy boots', async (t) => {
   const f = await fixture(t);
   const old = await install.installCopy(installedOptions(f));

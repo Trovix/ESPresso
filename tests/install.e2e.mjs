@@ -77,7 +77,10 @@ try {
       },
       { shortcut, executable },
     );
-    assert.equal(target, executable);
+    assert.equal(
+      fs.realpathSync.native(target),
+      fs.realpathSync.native(executable),
+    );
   }
   await app.evaluate(({ app, dialog }, output) => {
     const fs = process.getBuiltinModule('node:fs');

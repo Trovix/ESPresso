@@ -61,6 +61,20 @@ export function inside(parent: string, child: string): boolean {
   );
 }
 
+export async function canonicalPath(filename: string): Promise<string> {
+  try {
+    return await fs.realpath(filename);
+  } catch {
+    return path.resolve(filename);
+  }
+}
+
+export async function samePath(left: string, right: string): Promise<boolean> {
+  return (
+    path.relative(await canonicalPath(left), await canonicalPath(right)) === ''
+  );
+}
+
 export function compareVersions(a: string, b: string): number {
   if (
     ![a, b].every((v) => /^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)$/.test(v))
@@ -97,7 +111,10 @@ export async function readInstalled(
       typeof value.version !== 'string' ||
       typeof value.executable !== 'string' ||
       typeof value.desktopShortcut !== 'boolean' ||
-      !inside(path.join(locations.root, 'versions'), value.executable)
+      !inside(
+        await canonicalPath(path.join(locations.root, 'versions')),
+        await canonicalPath(value.executable),
+      )
     )
       return null;
     compareVersions(value.version, value.version);
@@ -307,8 +324,15 @@ export async function markRunning(
   locations: InstallLocations,
   executable: string,
 ): Promise<string | null> {
-  if (!inside(path.join(locations.root, 'versions'), executable)) return null;
-  const directory = path.dirname(executable);
+  const resolved = await canonicalPath(executable);
+  if (
+    !inside(
+      await canonicalPath(path.join(locations.root, 'versions')),
+      resolved,
+    )
+  )
+    return null;
+  const directory = path.dirname(resolved);
   try {
     const owner = JSON.parse(
       await fs.readFile(path.join(directory, '.espresso-install'), 'utf8'),
@@ -335,17 +359,13 @@ export async function pruneInstalled(
   },
 ): Promise<void> {
   const installed = await readInstalled(locations);
-  if (
-    !installed ||
-    path.resolve(installed.executable) !== path.resolve(executable)
-  )
-    return;
+  if (!installed || !(await samePath(installed.executable, executable))) return;
   const versions = path.join(locations.root, 'versions');
   for (const entry of await fs.readdir(versions, { withFileTypes: true })) {
     const directory = path.join(versions, entry.name);
     if (
       !entry.isDirectory() ||
-      path.resolve(directory) === path.dirname(path.resolve(executable))
+      (await samePath(directory, path.dirname(executable)))
     )
       continue;
     try {
