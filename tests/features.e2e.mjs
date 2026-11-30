@@ -217,11 +217,17 @@ try {
       exact: true,
     }),
   ).toBeVisible();
-  assert.equal(
+  const libraryNames = (directory) =>
     fs
-      .readdirSync(path.join(profile, 'Libraries'))
-      .filter((f) => f.endsWith('.json')).length,
-    2,
+      .readdirSync(directory)
+      .filter((f) => f.endsWith('.json'))
+      .map((filename) => {
+        const source = fs.readFileSync(path.join(directory, filename), 'utf8');
+        return JSON.parse(source).name;
+      });
+  assert.deepEqual(
+    libraryNames(path.join(profile, 'Libraries')).sort(),
+    [...libraryNames(path.resolve('defaults/libraries')), 'SensorLib'].sort(),
   );
   const templateFolder = path.join(profile, 'Task templates');
   assert.equal(
