@@ -1,0 +1,15 @@
+
+{
+  "id": "msm-spi",
+  "name": "MSM_SPI",
+  "source": "github",
+  "repository": "ManchesterStingerMotorsports/MSM_SPI",
+  "version": "latest",
+  "headers": ["MSM_SPI.hpp"],
+  "dependencies": [
+    "esp_driver_gpio",
+    "esp_driver_spi",
+    "freertos",
+    "soc"
+  ]
+}
