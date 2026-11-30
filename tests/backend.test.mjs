@@ -944,6 +944,34 @@ test('catalog upgrades preserve renamed definitions and continue adding future d
   ]);
 });
 
+test('a manually added library with the bundled component name is preserved without duplicates', (t) => {
+  const folder = fs.mkdtempSync(
+    path.join(os.tmpdir(), 'espresso-catalog-component-'),
+  );
+  t.after(() => fs.rmSync(folder, { recursive: true, force: true }));
+  fs.writeFileSync(path.join(folder, '.initialized'), 'Legacy profile');
+  const custom = JSON.parse(
+    fs.readFileSync('defaults/libraries/msm-spi.espresso-library.json', 'utf8'),
+  );
+  custom.id = 'user-spi';
+  fs.writeFileSync(path.join(folder, 'my-spi.json'), JSON.stringify(custom));
+  assert.equal(
+    request({
+      op: 'catalog-seed',
+      path: folder,
+      source: path.resolve('defaults/libraries'),
+    }).ok,
+    true,
+  );
+  const catalog = request({
+    op: 'catalog-load',
+    kind: 'libraries',
+    path: folder,
+  }).result;
+  assert.deepEqual(catalog.errors, []);
+  assert.deepEqual(catalog.items, [custom]);
+});
+
 test('folder catalogs load user files, isolate bad entries and keep deleted defaults deleted', () => {
   const folder = fs.mkdtempSync(path.join(os.tmpdir(), 'espresso-catalog-'));
   const seed = () =>

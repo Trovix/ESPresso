@@ -80,7 +80,7 @@ json handle_catalog(const json &request)
             // Releases through 2.0.0 seeded these once. Do not restore a default
             // which an existing user intentionally removed before upgrading.
             seen = {"README.txt", "can.espresso-task.json", "msm-can.espresso-library.json"};
-        std::set<std::string> existing_ids;
+        std::set<std::string> existing_ids, existing_names;
         for (const auto &file : fs::directory_iterator(folder))
             if (file.path().extension() == ".json" && file.is_regular_file() &&
                 !file.is_symlink())
@@ -89,6 +89,8 @@ json handle_catalog(const json &request)
                     const auto entry = json::parse(read_file(file.path()));
                     if (has_string(entry, "id"))
                         existing_ids.insert(entry["id"].get<std::string>());
+                    if (has_string(entry, "name"))
+                        existing_names.insert(entry["name"].get<std::string>());
                 }
                 catch (const std::exception &)
                 {
@@ -103,19 +105,24 @@ json handle_catalog(const json &request)
             if (seen.count(name))
                 continue;
             const auto text = read_file(file.path());
-            std::string id;
+            std::string id, component_name;
             if (file.path().extension() == ".json")
             {
                 const auto entry = json::parse(text);
                 if (has_string(entry, "id"))
                     id = entry["id"].get<std::string>();
+                if (has_string(entry, "name"))
+                    component_name = entry["name"].get<std::string>();
             }
             const auto destination = folder / file.path().filename();
-            if (!fs::exists(destination) && (id.empty() || !existing_ids.count(id)))
+            if (!fs::exists(destination) && (id.empty() || !existing_ids.count(id)) &&
+                (component_name.empty() || !existing_names.count(component_name)))
             {
                 atomic_save(destination, text);
                 if (!id.empty())
                     existing_ids.insert(id);
+                if (!component_name.empty())
+                    existing_names.insert(component_name);
             }
             seen.insert(name);
         }
