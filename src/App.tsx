@@ -1,3 +1,4 @@
+import { edgeTypes } from './components/RoutedEdge';
 import { useEffect, useRef, useState } from 'react';
 import {
   Background,
@@ -54,6 +55,7 @@ import { version as appVersion } from '../package.json';
 
 export default function App() {
   const editor = useEditor();
+  const [selectedEdgeId, setSelectedEdgeId] = useState<string>();
   const modifier = window.espresso.platform === 'darwin' ? 'Cmd' : 'Ctrl';
   const [update, setUpdate] = useState<AppUpdate | null>(null);
   const updateChecked = useRef(false);
@@ -442,7 +444,12 @@ export default function App() {
             >
               <ReactFlow<FlowNode>
                 nodes={graphNodes}
-                edges={graphEdges}
+                edges={graphEdges.map((edge) =>
+                  edge.id === selectedEdgeId
+                    ? { ...edge, selected: true, zIndex: 10 }
+                    : edge,
+                )}
+                edgeTypes={edgeTypes}
                 nodeTypes={nodeTypes}
                 onInit={(instance) => (flow.current = instance)}
                 onNodesChange={nodeChanges}
@@ -457,8 +464,15 @@ export default function App() {
                 onNodeDragStop={() => {
                   dragHistory.current = false;
                 }}
-                onNodeClick={(_, node) => setSelectedId(node.id)}
-                onPaneClick={() => setSelectedId(null)}
+                onNodeClick={(_, node) => {
+                  setSelectedEdgeId(undefined);
+                  setSelectedId(node.id);
+                }}
+                onPaneClick={() => {
+                  setSelectedId(null);
+                  setSelectedEdgeId(undefined);
+                }}
+                onEdgeClick={(_, edge) => setSelectedEdgeId(edge.id)}
                 onNodeDoubleClick={(_, node) => editNode(node.id)}
                 onConnect={connect}
                 isValidConnection={(c) => {

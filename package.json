@@ -1,6 +1,6 @@
 {
   "name": "espresso-desktop",
-  "version": "2.1.3",
+  "version": "2.1.4",
   "description": "ESPresso: visual FreeRTOS layouts and ESP-IDF C++ skeletons",
   "author": "ESPresso",
   "license": "MIT",

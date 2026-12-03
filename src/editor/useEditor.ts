@@ -1,3 +1,5 @@
+import { MarkerType, Position } from '@xyflow/react';
+import type { Route } from '../components/RoutedEdge';
 import type {
   Connection,
   Edge,
@@ -945,16 +947,69 @@ export function useEditor() {
             label: s.requiresCode ? `${s.kind} · Requires code update` : s.kind,
           });
         }
-    if (!selected) return edges;
-    return edges.map((edge) => ({
-      ...edge,
-      className:
-        edge.source === selectedId || edge.target === selectedId
-          ? 'focus-connected'
-          : 'focus-dimmed',
-      zIndex: edge.source === selectedId || edge.target === selectedId ? 1 : 0,
-    }));
-  }, [project, showSteps, selectedId]);
+    return edges.map((edge) => {
+      const center = (id: string) => {
+        const n = project!.nodes.find((n) => n.id === id)!;
+        return {
+          x: n.position.x + (nodeDimensions[id]?.width ?? 240) / 2,
+          y: n.position.y + (nodeDimensions[id]?.height ?? 160) / 2,
+        };
+      };
+      const a = center(edge.source),
+        b = center(edge.target);
+      const dx = b.x - a.x,
+        dy = b.y - a.y;
+      const horizontal = Math.abs(dx) >= Math.abs(dy);
+      const route = project?.routes?.[edge.id] ?? {
+        source: horizontal
+          ? dx >= 0
+            ? Position.Right
+            : Position.Left
+          : dy >= 0
+            ? Position.Bottom
+            : Position.Top,
+        target: horizontal
+          ? dx >= 0
+            ? Position.Left
+            : Position.Right
+          : dy >= 0
+            ? Position.Top
+            : Position.Bottom,
+      };
+      const save = (next?: Route) => {
+        if (!next && !project?.routes?.[edge.id]) return;
+        change((p) => {
+          if (next) (p.routes ??= {})[edge.id] = next;
+          else if (p.routes) delete p.routes[edge.id];
+        });
+      };
+      const connected =
+        edge.source === selectedId || edge.target === selectedId;
+      return {
+        ...edge,
+        className: selected
+          ? connected
+            ? 'focus-connected'
+            : 'focus-dimmed'
+          : undefined,
+        zIndex: selected && connected ? 1 : 0,
+        type: 'routed',
+        sourceHandle:
+          route.source === Position.Right
+            ? edge.sourceHandle
+            : 'source-' + route.source,
+        targetHandle:
+          route.target === Position.Left
+            ? edge.targetHandle
+            : 'target-' + route.target,
+        markerEnd: {
+          type: MarkerType.ArrowClosed,
+          color: String(edge.style?.stroke ?? 'var(--accent)'),
+        },
+        data: { route, save },
+      };
+    });
+  }, [project, showSteps, nodeDimensions, selected, selectedId]);
   const focusedIds = useMemo(() => {
     if (!selected) return null;
     const ids = new Set([selected.id]);

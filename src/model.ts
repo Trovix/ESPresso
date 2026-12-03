@@ -91,6 +91,7 @@ export type SharedStruct = {
 };
 export type LayoutNode = Task | SharedStruct;
 export type Project = {
+  routes?: Record<string, import('./components/RoutedEdge').Route>;
   version: 1;
   name: string;
   target: 'esp32s3' | 'esp32' | 'esp32c3';

@@ -2103,3 +2103,22 @@ dialog.import-picker p[role='alert'] {
   outline-offset: 3px;
   border-radius: 5px;
 }
+
+.route-grip {
+  opacity: 0;
+  pointer-events: all;
+  fill: var(--surface);
+  stroke: var(--accent);
+  stroke-width: 2;
+  cursor: grab;
+  touch-action: none;
+}
+.react-flow__edge:hover .route-grip,
+.react-flow__edge.selected .route-grip,
+.routing-endpoint .route-grip {
+  opacity: 1;
+  pointer-events: all;
+}
+.route-grip:active {
+  cursor: grabbing;
+}

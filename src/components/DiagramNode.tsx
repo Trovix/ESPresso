@@ -16,6 +16,24 @@ import { useEffect } from 'react';
 import type { FlowNode } from '../editor/types';
 import type { Phase } from '../model';
 import { TaskIcon } from './TaskIcon';
+function RouteHandles() {
+  return (
+    <>
+      {Object.values(Position).flatMap((side) =>
+        (['source', 'target'] as const).map((type) => (
+          <Handle
+            key={side + type}
+            id={type + '-' + side}
+            type={type}
+            position={side}
+            isConnectable={false}
+            style={{ opacity: 0, pointerEvents: 'none' }}
+          />
+        )),
+      )}
+    </>
+  );
+}
 export function DiagramNode({ id, data, selected }: NodeProps<FlowNode>) {
   const n = data.node,
     update = useUpdateNodeInternals();
@@ -62,6 +80,7 @@ export function DiagramNode({ id, data, selected }: NodeProps<FlowNode>) {
               : 'Read from this struct'
           }
         />
+        <RouteHandles />
         <header>
           <span className="node-type">
             <Braces size={15} />
@@ -136,6 +155,7 @@ export function DiagramNode({ id, data, selected }: NodeProps<FlowNode>) {
         style={{ top: 61 }}
         title="Connect to shared data to publish or send; connect to a notification task to notify it"
       />
+      <RouteHandles />
       <header>
         <span className="node-type">
           <TaskIcon icon={n.icon} size={15} />
