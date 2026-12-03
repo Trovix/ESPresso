@@ -7,6 +7,7 @@ import {
   type XYPosition,
 } from '@xyflow/react';
 import { useRef, useState } from 'react';
+import { canvasGrid } from '../editor/canvasGrid';
 
 export type Point = { x: number; y: number };
 export type Route = {
@@ -29,7 +30,20 @@ function automatic(props: EdgeProps): Point[] {
   );
 }
 
-const routeGrid = 16;
+function snap(value: number) {
+  return Math.round(value / canvasGrid) * canvasGrid;
+}
+
+function attachmentLane(value: number, origin: number, length: number) {
+  const low = Math.ceil((origin + canvasGrid) / canvasGrid) * canvasGrid;
+  const high =
+    Math.floor((origin + length - canvasGrid) / canvasGrid) * canvasGrid;
+  return low <= high
+    ? Math.max(low, Math.min(high, snap(value)))
+    : origin + length / 2;
+}
+
+const onGrid = (value: number) => Math.abs(value - snap(value)) < 0.01;
 const minimumJog = 24;
 const horizontal = (p: Position) => p === Position.Left || p === Position.Right;
 function stub(p: Point, side: Position) {
@@ -38,6 +52,13 @@ function stub(p: Point, side: Position) {
     x: p.x + (horizontal(side) ? delta : 0),
     y: p.y + (horizontal(side) ? 0 : delta),
   };
+}
+function facing(source: Point, target: Point, from: Position, to: Position) {
+  if (from === to || horizontal(from) !== horizontal(to)) return false;
+  const outward = stub(source, from);
+  return horizontal(from)
+    ? (outward.x - source.x) * (target.x - source.x) > 0
+    : (outward.y - source.y) * (target.y - source.y) > 0;
 }
 function elbow(a: Point, b: Point, horizontalFirst: boolean) {
   return horizontalFirst ? { x: b.x, y: a.y } : { x: a.x, y: b.y };
@@ -104,23 +125,20 @@ export function RoutedEdge(props: EdgeProps) {
     end: End,
     side: Position,
     offset: number,
+    snapToGrid = false,
   ): Attachment | undefined {
     const node = getInternalNode(props[end]);
-    const handle = node?.internals.handleBounds?.[end]?.find(
-      (handle) => handle.id === end + '-' + side,
-    );
-    if (!node || !handle) return;
+    if (!node?.measured.width || !node.measured.height) return;
     const { x, y } = node.internals.positionAbsolute;
-    const { width = 0, height = 0 } = node.measured;
-    const point = horizontal(side)
-      ? {
-          x: x + handle.x + (side === Position.Right ? handle.width : 0),
-          y: y + offset * height,
-        }
-      : {
-          x: x + offset * width,
-          y: y + handle.y + (side === Position.Bottom ? handle.height : 0),
-        };
+    const { width, height } = node.measured;
+    const alongY = horizontal(side);
+    const origin = alongY ? y : x;
+    const length = alongY ? height : width;
+    const raw = origin + offset * length;
+    const lane = snapToGrid ? attachmentLane(raw, origin, length) : raw;
+    const point = alongY
+      ? { x: side === Position.Right ? x + width : x, y: lane }
+      : { x: lane, y: side === Position.Bottom ? y + height : y };
     return { side, point, offset };
   }
 
@@ -136,12 +154,21 @@ export function RoutedEdge(props: EdgeProps) {
       const local = isHorizontal ? pointer.y - y : pointer.x - x;
       const projected = Math.max(0, Math.min(length, local));
       const edge = cardEdge(end, side, projected / length);
-      const margin = Math.min(routeGrid, length / 2);
-      const snapped = Math.min(
-        length - margin,
-        Math.max(margin, Math.round(local / routeGrid) * routeGrid),
-      );
-      const attachment = cardEdge(end, side, snapped / length);
+      const origin = isHorizontal ? y : x;
+      const opposite = end === 'source' ? target : source;
+      const oppositeSide = end === 'source' ? route.target : route.source;
+      const peerLane = isHorizontal ? opposite.y : opposite.x;
+      const aligned =
+        edge &&
+        (end === 'source'
+          ? facing(edge.point, opposite, side, oppositeSide)
+          : facing(opposite, edge.point, oppositeSide, side)) &&
+        Math.abs(origin + local - peerLane) < minimumJog &&
+        Math.abs(attachmentLane(peerLane, origin, length) - peerLane) < 0.01;
+      const snapped = aligned
+        ? snap(peerLane)
+        : attachmentLane(origin + local, origin, length);
+      const attachment = cardEdge(end, side, (snapped - origin) / length, true);
       return edge && attachment
         ? [
             {
@@ -159,44 +186,82 @@ export function RoutedEdge(props: EdgeProps) {
 
   const source = (route.sourceOffset === undefined
     ? undefined
-    : cardEdge('source', route.source, route.sourceOffset)?.point) ?? {
+    : cardEdge('source', route.source, route.sourceOffset, true)?.point) ?? {
     x: props.sourceX,
     y: props.sourceY,
   };
   const target = (route.targetOffset === undefined
     ? undefined
-    : cardEdge('target', route.target, route.targetOffset)?.point) ?? {
+    : cardEdge('target', route.target, route.targetOffset, true)?.point) ?? {
     x: props.targetX,
     y: props.targetY,
   };
-  const a = endpoint?.end === 'source' ? endpoint.attachment.point : source;
-  const b = endpoint?.end === 'target' ? endpoint.attachment.point : target;
+  let a = endpoint?.end === 'source' ? endpoint.attachment.point : source;
+  let b = endpoint?.end === 'target' ? endpoint.attachment.point : target;
   const sourceSide =
     endpoint?.end === 'source' ? endpoint.attachment.side : route.source;
   const targetSide =
     endpoint?.end === 'target' ? endpoint.attachment.side : route.target;
+  const bends = route.bends;
+  const axis = horizontal(sourceSide) ? 'x' : 'y';
+  const across = axis === 'x' ? 'y' : 'x';
+  const lanes = [
+    a[across],
+    b[across],
+    ...(bends ?? []).map((point) => point[across]),
+  ];
+  // A short saved zigzag between facing cards can use one straight lane.
+  // Explicit attachment points can slide, while built-in step ports stay put.
+  const nearlyStraight =
+    facing(a, b, sourceSide, targetSide) &&
+    Math.max(...lanes) - Math.min(...lanes) < minimumJog &&
+    (bends ?? []).every(
+      (point) =>
+        point[axis] >= Math.min(a[axis], b[axis]) &&
+        point[axis] <= Math.max(a[axis], b[axis]),
+    );
+  function onCard(end: End, lane: number) {
+    const node = getInternalNode(props[end]);
+    if (!node) return false;
+    const origin = node.internals.positionAbsolute[across];
+    const length = across === 'y' ? node.measured.height : node.measured.width;
+    return (
+      !!length &&
+      onGrid(lane) &&
+      Math.abs(attachmentLane(lane, origin, length) - lane) < 0.01
+    );
+  }
+  if (nearlyStraight && !endpoint) {
+    if (route.targetOffset !== undefined && onCard('target', a[across]))
+      b = { ...b, [across]: a[across] };
+    else if (route.sourceOffset !== undefined && onCard('source', b[across]))
+      a = { ...a, [across]: b[across] };
+  }
+  const straight = nearlyStraight && Math.abs(a[across] - b[across]) < 0.01;
+  if (straight) b = { ...b, [across]: a[across] };
   const first = stub(a, sourceSide),
     last = stub(b, targetSide);
-  const bends = route.bends;
-  const path = bends?.length
-    ? [
-        a,
-        first,
-        elbow(first, bends[0], !horizontal(sourceSide)),
-        ...bends,
-        elbow(last, bends[bends.length - 1], !horizontal(targetSide)),
-        last,
-        b,
-      ]
-    : automatic({
-        ...props,
-        sourceX: a.x,
-        sourceY: a.y,
-        targetX: b.x,
-        targetY: b.y,
-        sourcePosition: sourceSide,
-        targetPosition: targetSide,
-      });
+  const path = straight
+    ? [a, b]
+    : bends?.length
+      ? [
+          a,
+          first,
+          elbow(first, bends[0], !horizontal(sourceSide)),
+          ...bends,
+          elbow(last, bends[bends.length - 1], !horizontal(targetSide)),
+          last,
+          b,
+        ]
+      : automatic({
+          ...props,
+          sourceX: a.x,
+          sourceY: a.y,
+          targetX: b.x,
+          targetY: b.y,
+          sourcePosition: sourceSide,
+          targetPosition: targetSide,
+        });
   const points = draft ?? orthogonal(path);
   const d = points.map((p, i) => (i ? 'L' : 'M') + p.x + ',' + p.y).join(' ');
   const segments = points
@@ -264,14 +329,15 @@ export function RoutedEdge(props: EdgeProps) {
               const nearby = neighbours
                 .filter(
                   (point) =>
-                    point && Math.abs(point[axis] - desired) < minimumJog,
+                    point &&
+                    onGrid(point[axis]) &&
+                    Math.abs(point[axis] - desired) < minimumJog,
                 )
                 .sort(
                   (a, b) =>
                     Math.abs(a[axis] - desired) - Math.abs(b[axis] - desired),
                 )[0];
-              const snapped =
-                nearby?.[axis] ?? Math.round(desired / routeGrid) * routeGrid;
+              const snapped = nearby?.[axis] ?? snap(desired);
               next[g.index][axis] = snapped;
               next[g.index + 1][axis] = snapped;
               if (!g.index)

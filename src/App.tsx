@@ -1,3 +1,4 @@
+import { canvasGrid } from './editor/canvasGrid';
 import { edgeTypes } from './components/RoutedEdge';
 import { useEffect, useRef, useState } from 'react';
 import {
@@ -505,12 +506,12 @@ export default function App() {
                 minZoom={0.25}
                 maxZoom={1.75}
                 snapToGrid
-                snapGrid={[12, 12]}
+                snapGrid={[canvasGrid, canvasGrid]}
                 proOptions={{ hideAttribution: true }}
               >
                 <Background
                   variant={BackgroundVariant.Dots}
-                  gap={20}
+                  gap={canvasGrid}
                   size={1}
                 />
                 <Controls showInteractive={false} />
