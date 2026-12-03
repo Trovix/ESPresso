@@ -340,12 +340,13 @@ pre {
   min-height: 0;
 }
 .canvas-toolbar {
-  height: 58px;
+  min-height: 58px;
   flex-shrink: 0;
   display: flex;
   align-items: center;
-  justify-content: space-between;
-  padding: 0 19px;
+  gap: 16px;
+  flex-wrap: wrap;
+  padding: 10px 19px;
   border-bottom: 1px solid var(--border);
   background: var(--surface-alt);
 }
@@ -353,6 +354,7 @@ pre {
   display: flex;
   align-items: center;
   gap: 12px;
+  margin-right: auto;
 }
 .canvas-toolbar strong {
   font-size: 13px;
@@ -434,6 +436,25 @@ pre {
   width: 250px;
   overflow: visible;
   cursor: grab;
+}
+.react-flow__node,
+.react-flow__edge {
+  transition: opacity 150ms ease;
+}
+.react-flow__node.focus-dimmed {
+  opacity: 0.22;
+}
+.react-flow__edge.focus-dimmed {
+  opacity: 0.12;
+}
+.react-flow__edge.focus-connected .react-flow__edge-path {
+  stroke-width: 3;
+}
+.react-flow__node.focus-connected .graph-node {
+  border-color: var(--accent-border);
+}
+.react-flow__node.focus-connected .shared-node {
+  border-color: var(--data-text);
 }
 .graph-node.selected {
   box-shadow:

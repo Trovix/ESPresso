@@ -61,6 +61,7 @@ export function useEditor() {
     Record<string, { width: number; height: number }>
   >({});
   const [showSteps, setShowSteps] = useState(true),
+    [showDatapoints, setShowDatapoints] = useState(true),
     [preview, setPreview] = useState<Preview | null>(null),
     [checking, setChecking] = useState(false);
   const [file, setFile] = useState('main/tasks/adc_task.cpp'),
@@ -868,31 +869,6 @@ export function useEditor() {
     });
     notify('Connection and its access step removed');
   }
-  const graphNodes: FlowNode[] = useMemo(
-    () =>
-      project?.nodes.map((n) => ({
-        id: n.id,
-        type: 'layout',
-        position: n.position,
-        measured: nodeDimensions[n.id],
-        selected: n.id === selectedId,
-        data: {
-          node: n,
-          showSteps,
-          imported: !!importedNode(project, n.id),
-          lockedSteps:
-            n.kind === 'task'
-              ? [...n.setup, ...n.loop]
-                  .filter((s) => importedStep(project, n.id, s.id))
-                  .map((s) => s.id)
-              : [],
-          types: project.types ?? [],
-          edit: editNode,
-          step: editStep,
-        },
-      })) ?? [],
-    [project, selectedId, showSteps, nodeDimensions],
-  );
   const graphEdges: Edge[] = useMemo(() => {
     const edges: Edge[] = [];
     const dataEdgeOptions = {
@@ -969,8 +945,64 @@ export function useEditor() {
             label: s.requiresCode ? `${s.kind} · Requires code update` : s.kind,
           });
         }
-    return edges;
-  }, [project, showSteps]);
+    if (selected?.kind !== 'task') return edges;
+    return edges.map((edge) => ({
+      ...edge,
+      className:
+        edge.source === selectedId || edge.target === selectedId
+          ? 'focus-connected'
+          : 'focus-dimmed',
+      zIndex: edge.source === selectedId || edge.target === selectedId ? 1 : 0,
+    }));
+  }, [project, showSteps, selectedId]);
+  const focusedIds = useMemo(() => {
+    if (selected?.kind !== 'task') return null;
+    const ids = new Set([selected.id]);
+    for (const edge of graphEdges)
+      if (edge.source === selected.id || edge.target === selected.id) {
+        ids.add(edge.source);
+        ids.add(edge.target);
+      }
+    return ids;
+  }, [selected, graphEdges]);
+  const graphNodes: FlowNode[] = useMemo(
+    () =>
+      project?.nodes.map((n) => ({
+        id: n.id,
+        type: 'layout',
+        position: n.position,
+        measured: nodeDimensions[n.id],
+        selected: n.id === selectedId,
+        className: focusedIds
+          ? focusedIds.has(n.id)
+            ? 'focus-connected'
+            : 'focus-dimmed'
+          : undefined,
+        data: {
+          node: n,
+          showSteps,
+          showDatapoints,
+          imported: !!importedNode(project, n.id),
+          lockedSteps:
+            n.kind === 'task'
+              ? [...n.setup, ...n.loop]
+                  .filter((s) => importedStep(project, n.id, s.id))
+                  .map((s) => s.id)
+              : [],
+          types: project.types ?? [],
+          edit: editNode,
+          step: editStep,
+        },
+      })) ?? [],
+    [
+      project,
+      selectedId,
+      showSteps,
+      showDatapoints,
+      nodeDimensions,
+      focusedIds,
+    ],
+  );
   function nodeChanges(changes: NodeChange<FlowNode>[]) {
     const dimensions = changes.filter(
       (c): c is Extract<NodeChange<FlowNode>, { type: 'dimensions' }> =>
@@ -1099,6 +1131,8 @@ export function useEditor() {
     setStepSelection,
     showSteps,
     setShowSteps,
+    showDatapoints,
+    setShowDatapoints,
     preview,
     checking,
     setFile,

@@ -1,6 +1,6 @@
 {
   "name": "espresso-desktop",
-  "version": "2.1.1",
+  "version": "2.1.2",
   "description": "ESPresso: visual FreeRTOS layouts and ESP-IDF C++ skeletons",
   "author": "ESPresso",
   "license": "MIT",
@@ -14,7 +14,7 @@
     "start": "node scripts/launch.mjs",
     "dev": "npm run build && npm start",
     "test": "npm run native && node --test tests/backend.test.mjs tests/firmware.test.mjs tests/roundtrip.test.mjs tests/runtime-config.test.mjs tests/imported.test.mjs tests/skeleton.test.mjs tests/editor.test.mjs tests/updates.test.mjs tests/http.test.mjs tests/native-paths.test.mjs tests/developer-tools.test.mjs tests/distribution.test.mjs tests/install.test.mjs",
-    "test:e2e": "node tests/flow.e2e.mjs && node tests/desktop.e2e.mjs && node tests/project.e2e.mjs && node tests/features.e2e.mjs && node tests/themes.e2e.mjs && node tests/recovery.e2e.mjs && node tests/updates.e2e.mjs && node tests/install.e2e.mjs",
+    "test:e2e": "node tests/canvas.e2e.mjs && node tests/flow.e2e.mjs && node tests/desktop.e2e.mjs && node tests/project.e2e.mjs && node tests/features.e2e.mjs && node tests/themes.e2e.mjs && node tests/recovery.e2e.mjs && node tests/updates.e2e.mjs && node tests/install.e2e.mjs",
     "test:idf": "npm run native && node scripts/validate-idf.mjs",
     "package": "npm run build && node scripts/package.mjs",
     "format": "node scripts/format.mjs",

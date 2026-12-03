@@ -21,7 +21,7 @@ export function DiagramNode({ id, data, selected }: NodeProps<FlowNode>) {
     update = useUpdateNodeInternals();
   useEffect(() => {
     update(id);
-  }, [id, n, data.types, data.showSteps, update]);
+  }, [id, n, data.types, data.showSteps, data.showDatapoints, update]);
   const payload =
     n.kind === 'struct'
       ? data.types.find((t) => t.id === n.payloadTypeId)
@@ -84,27 +84,29 @@ export function DiagramNode({ id, data, selected }: NodeProps<FlowNode>) {
         )}
         <h3>{n.name || 'Unnamed data'}</h3>
         <div className="node-symbol">shared::{n.symbol}</div>
-        <div className="node-fields">
-          {fields.slice(0, 6).map((f) => (
-            <div key={f.id}>
-              <span>{f.name || 'unnamed'}</span>
-              <code>
-                {f.type.startsWith('type:')
-                  ? (data.types.find((t) => t.id === f.type.slice(5))?.name ??
-                    'Missing type')
-                  : f.type}
-                {f.arrayLength ? `[${f.arrayLength}]` : ''}
-              </code>
-            </div>
-          ))}
-          {fields.length > 6 && (
-            <small>+ {fields.length - 6} more fields</small>
-          )}
-          {n.payloadTypeId && (
-            <small>{payload?.name ?? 'Missing payload type'}</small>
-          )}
-          {!n.payloadTypeId && !fields.length && <small>No fields yet</small>}
-        </div>
+        {data.showDatapoints && (
+          <div className="node-fields">
+            {fields.slice(0, 6).map((f) => (
+              <div key={f.id}>
+                <span>{f.name || 'unnamed'}</span>
+                <code>
+                  {f.type.startsWith('type:')
+                    ? (data.types.find((t) => t.id === f.type.slice(5))?.name ??
+                      'Missing type')
+                    : f.type}
+                  {f.arrayLength ? `[${f.arrayLength}]` : ''}
+                </code>
+              </div>
+            ))}
+            {fields.length > 6 && (
+              <small>+ {fields.length - 6} more fields</small>
+            )}
+            {n.payloadTypeId && (
+              <small>{payload?.name ?? 'Missing payload type'}</small>
+            )}
+            {!n.payloadTypeId && !fields.length && <small>No fields yet</small>}
+          </div>
+        )}
         <footer>
           <LockKeyhole size={13} />
           {n.delivery === 'mailbox'

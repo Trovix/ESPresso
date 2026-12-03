@@ -73,6 +73,8 @@ export default function App() {
     setSelectedId,
     showSteps,
     setShowSteps,
+    showDatapoints,
+    setShowDatapoints,
     preview,
     message,
     error,
@@ -396,6 +398,14 @@ export default function App() {
                   onChange={(e) => setShowSteps(e.target.checked)}
                 />
                 Show steps
+              </label>
+              <label>
+                <input
+                  type="checkbox"
+                  checked={showDatapoints}
+                  onChange={(e) => setShowDatapoints(e.target.checked)}
+                />
+                Show datapoints
               </label>
             </div>
             <div

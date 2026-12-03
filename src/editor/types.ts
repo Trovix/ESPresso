@@ -13,6 +13,7 @@ export type StepSelection = { phase: Phase; id: string };
 export type FlowData = {
   node: LayoutNode;
   showSteps: boolean;
+  showDatapoints: boolean;
   imported: boolean;
   lockedSteps: string[];
   types: DataType[];
