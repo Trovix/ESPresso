@@ -945,7 +945,7 @@ export function useEditor() {
             label: s.requiresCode ? `${s.kind} · Requires code update` : s.kind,
           });
         }
-    if (selected?.kind !== 'task') return edges;
+    if (!selected) return edges;
     return edges.map((edge) => ({
       ...edge,
       className:
@@ -956,7 +956,7 @@ export function useEditor() {
     }));
   }, [project, showSteps, selectedId]);
   const focusedIds = useMemo(() => {
-    if (selected?.kind !== 'task') return null;
+    if (!selected) return null;
     const ids = new Set([selected.id]);
     for (const edge of graphEdges)
       if (edge.source === selected.id || edge.target === selected.id) {

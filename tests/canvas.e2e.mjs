@@ -152,7 +152,22 @@ try {
   await expect(page.locator('.node-fields')).toHaveCount(2);
 
   await page.getByTestId('node-samples').locator('h3').click();
-  await expect(page.locator('.focus-dimmed')).toHaveCount(0);
+  for (const id of ['samples', 'producer', 'consumer'])
+    await expect(node(id)).toHaveClass(/focus-connected/);
+  for (const id of ['latest', 'worker', 'unrelated'])
+    await expect(node(id)).toHaveClass(/focus-dimmed/);
+  await expect(edge('send')).toHaveClass(/focus-connected/);
+  await expect(edge('trigger:consumer:samples')).toHaveClass(/focus-connected/);
+  await expect(edge('notify')).toHaveClass(/focus-dimmed/);
+  await expect(edge('read')).toHaveClass(/focus-dimmed/);
+  await page.getByTestId('node-latest').locator('h3').click();
+  for (const id of ['latest', 'consumer', 'unrelated'])
+    await expect(node(id)).toHaveClass(/focus-connected/);
+  for (const id of ['samples', 'producer', 'worker'])
+    await expect(node(id)).toHaveClass(/focus-dimmed/);
+  await expect(edge('read')).toHaveClass(/focus-connected/);
+  await expect(edge('write')).toHaveClass(/focus-connected/);
+  await expect(edge('trigger:consumer:samples')).toHaveClass(/focus-dimmed/);
   await page.getByTestId('node-producer').locator('h3').click();
   await page.locator('.react-flow__pane').click({ position: { x: 10, y: 10 } });
   await expect(page.locator('.focus-dimmed')).toHaveCount(0);
