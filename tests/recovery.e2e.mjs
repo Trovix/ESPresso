@@ -47,6 +47,19 @@ try {
   await launch();
   await expect(page.locator('.project-label')).toHaveText('New layout');
   await expect(page.getByRole('dialog')).toHaveCount(0);
+  const projects = path.join(profile, 'Projects');
+  assert.equal(fs.existsSync(projects), false);
+  await app.evaluate(({ dialog }) => {
+    dialog.showOpenDialog = async (_window, options) => {
+      globalThis.openDefaultPath = options.defaultPath;
+      return { canceled: true, filePaths: [] };
+    };
+  });
+  await page.getByRole('button', { name: 'Open layout', exact: true }).click();
+  await expect
+    .poll(() => app.evaluate(() => globalThis.openDefaultPath))
+    .toBe(projects);
+  assert.ok(fs.statSync(projects).isDirectory());
   await page
     .getByRole('button', { name: 'Project settings', exact: true })
     .click();

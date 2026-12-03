@@ -455,8 +455,12 @@ app.whenReady().then(async () => {
     return result.library;
   });
   register('open', async () => {
+    const directory = projectsPath();
+    // Keep browsing available even when the default folder cannot be created.
+    await mkdir(directory, { recursive: true }).catch(() => {});
     const answer = await dialog.showOpenDialog(window, {
       title: 'Open ESPresso layout',
+      defaultPath: directory,
       properties: ['openFile'],
       filters: [
         {
