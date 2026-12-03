@@ -20,6 +20,8 @@ _Screenshots show v1.2.2._
 
 **Save layout** saves the diagram. To return after editing C++, use **Import edited code** on the exported folder and keep its `espresso.project.json`. Imported tasks support limited changes; each export creates a new folder.
 
+New layouts default to `Documents/ESPresso/Projects` when saving. You can still choose another folder.
+
 ## Run from source
 
 Requires Node.js 22.14+, CMake 3.20+ and a C++17 compiler. macOS/Linux also need libcurl 7.85+ development files.

@@ -33,10 +33,12 @@ async function stop() {
 }
 async function saveDialog(filePath) {
   await app.evaluate(({ dialog }, destination) => {
-    dialog.showSaveDialog = async () =>
-      destination
+    dialog.showSaveDialog = async (_window, options) => {
+      globalThis.saveDefaultPath = options.defaultPath;
+      return destination
         ? { canceled: false, filePath: destination }
         : { canceled: true };
+    };
   }, filePath);
 }
 const recoveryDialog = () =>
@@ -68,6 +70,17 @@ try {
     0,
   );
   const original = fs.readFileSync(originalPath, 'utf8');
+  assert.equal(
+    await app.evaluate(() => globalThis.saveDefaultPath),
+    path.join(profile, 'Projects', 'recovery-check.espresso.json'),
+  );
+  assert.ok(fs.statSync(path.join(profile, 'Projects')).isDirectory());
+  // Save As on an existing layout keeps its chosen location.
+  await saveDialog(null);
+  await page.getByRole('button', { name: 'Save as…', exact: true }).click();
+  await expect
+    .poll(() => app.evaluate(() => globalThis.saveDefaultPath))
+    .toBe(originalPath);
   await page.getByLabel('Task name', { exact: true }).fill('Recovered task');
   await expect
     .poll(() => JSON.parse(fs.readFileSync(recoveryPath, 'utf8')).nodes[0].name)
@@ -122,6 +135,10 @@ try {
     page.getByLabel('Unsaved changes', { exact: true }),
   ).toBeVisible();
   assert.equal(fs.existsSync(copyPath), false);
+  assert.equal(
+    await app.evaluate(() => globalThis.saveDefaultPath),
+    path.join(profile, 'Projects', 'recovery-check.espresso.json'),
+  );
   await saveDialog(copyPath);
   await page.getByRole('button', { name: 'Save as…', exact: true }).click();
   await expect.poll(() => fs.existsSync(copyPath)).toBe(true);

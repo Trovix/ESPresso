@@ -69,6 +69,13 @@ const bundled = (name: string) =>
   app.isPackaged
     ? path.join(process.resourcesPath, name)
     : path.resolve(__dirname, '..', name);
+const projectsPath = () =>
+  path.join(
+    process.env.ESPRESSO_TEST_DATA
+      ? app.getPath('userData')
+      : path.join(app.getPath('documents'), 'ESPresso'),
+    'Projects',
+  );
 const catalogPath = (kind: 'templates' | 'libraries') =>
   path.join(
     // Keep user-managed files outside AppData virtualization when the portable
@@ -100,9 +107,12 @@ let draftRunning = false;
 async function save(project: Project, saveAs = false) {
   let destination = currentPath;
   if (!destination || saveAs) {
+    if (!destination) await mkdir(projectsPath(), { recursive: true });
     const answer = await dialog.showSaveDialog(window, {
       title: 'Save ESPresso layout',
-      defaultPath: destination || `${project.name}.espresso.json`,
+      defaultPath:
+        destination ||
+        path.join(projectsPath(), `${project.name}.espresso.json`),
       filters: [{ name: 'ESPresso layout', extensions: ['espresso.json'] }],
     });
     if (answer.canceled || !answer.filePath) return null;
