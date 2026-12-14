@@ -1,6 +1,6 @@
 # ESPresso
 
-A desktop app for designing FreeRTOS tasks and generating ESP-IDF C++ skeletons for ESP32, ESP32-S3 and ESP32-C3.
+A desktop app for designing FreeRTOS tasks and generating ESP-IDF C++ skeletons for ESP32, ESP32-S3, ESP32-C3 and ESP32-P4.
 
 Lay out tasks, set their timing and connect data through queues, mailboxes or shared snapshots. Export the project, then write the hardware code in your usual editor.
 
@@ -13,6 +13,8 @@ Lay out tasks, set their timing and connect data through queues, mailboxes or sh
 1. Add tasks and connect their data.
 2. Choose **Export skeleton** and review the generated C++.
 3. Fill in the TODOs and build with **ESP-IDF 5.5+**. The Export screen provides commands.
+
+For ESP32-P4, use a current ESP-IDF 5.5 patch release (5.5.3 or newer) or ESP-IDF 6.0+. Install the P4 toolchain and select the revision that matches the board in `idf.py menuconfig` before building. ESP32-P4 v1.x and v3.x require separate firmware builds. [Espressif's chip revision guide](https://documentation.espressif.com/esp32-p4-chip-revision-v3.x_user_guide_en.pdf#page=9)
 
 ![Export screen showing the generated ADC task implementation.](docs/screenshots/export.png)
 
@@ -35,5 +37,7 @@ npm start
 ```
 
 Checks: `npm test`, `npm run test:e2e`, `npm run format:check`.
+
+With ESP-IDF active and the S3 and P4 toolchains installed, `npm run test:idf` builds fresh pressure-node exports for both targets.
 
 [Report a bug](https://github.com/Trovix/ESPresso/issues) · [MIT license](LICENSE)

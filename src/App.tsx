@@ -33,7 +33,7 @@ import {
   ListPlus,
 } from 'lucide-react';
 import { importedNode, lockedConnection } from './imported';
-import type { AppUpdate, Task } from './model';
+import { esp32Targets, type AppUpdate, type Task } from './model';
 import { ThemeSelector } from './components/ThemeSelector';
 import { nodeTypes } from './components/DiagramNode';
 import { TaskSettings } from './components/TaskSettings';
@@ -142,10 +142,9 @@ export default function App() {
         </button>
         <span className="backend-label">
           <Cpu size={14} />
-          {project.target
-            .toUpperCase()
-            .replace('ESP32S3', 'ESP32-S3')
-            .replace('ESP32C3', 'ESP32-C3')}
+          {Object.hasOwn(esp32Targets, project.target)
+            ? esp32Targets[project.target]
+            : project.target.toUpperCase()}
         </span>
         <div className="header-actions">
           <button

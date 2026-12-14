@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import type { Project } from '../model';
+import { esp32Targets, type Project } from '../model';
 import { FieldLabel } from './FieldLabel';
 
 export function ProjectSetup({
@@ -56,9 +56,11 @@ export function ProjectSetup({
             value={target}
             onChange={(e) => setTarget(e.target.value as Project['target'])}
           >
-            <option value="esp32s3">ESP32-S3</option>
-            <option value="esp32">ESP32</option>
-            <option value="esp32c3">ESP32-C3</option>
+            {Object.entries(esp32Targets).map(([value, label]) => (
+              <option key={value} value={value}>
+                {label}
+              </option>
+            ))}
           </select>
         </FieldLabel>
         <div className="actions">

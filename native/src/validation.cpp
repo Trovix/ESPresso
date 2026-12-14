@@ -349,7 +349,7 @@ json validate(const json &p)
         issue("error", "Project name must start with a letter and use letters, digits, hyphens or "
                        "underscores.");
     const std::string target = p["target"];
-    if (target != "esp32s3" && target != "esp32" && target != "esp32c3")
+    if (target != "esp32s3" && target != "esp32" && target != "esp32c3" && target != "esp32p4")
         issue("error", "Select a supported ESP32 target.");
     std::map<std::string, json> structs;
     std::set<std::string> task_symbols, struct_symbols, type_names;

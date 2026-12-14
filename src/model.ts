@@ -90,11 +90,18 @@ export type SharedStruct = {
   payloadTypeId?: string;
 };
 export type LayoutNode = Task | SharedStruct;
+export const esp32Targets = {
+  esp32s3: 'ESP32-S3',
+  esp32: 'ESP32',
+  esp32c3: 'ESP32-C3',
+  esp32p4: 'ESP32-P4',
+} as const;
+
 export type Project = {
   routes?: Record<string, import('./components/RoutedEdge').Route>;
   version: 1;
   name: string;
-  target: 'esp32s3' | 'esp32' | 'esp32c3';
+  target: keyof typeof esp32Targets;
   nodes: LayoutNode[];
   libraries?: Library[];
   code?: Record<string, string>;

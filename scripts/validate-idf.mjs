@@ -19,15 +19,12 @@ const request = (value) => {
   if (!r.ok) throw Error(r.error);
   return r.result;
 };
-const project = request({
+const example = request({
   op: 'load',
   path: path.resolve('examples/pressure-node.espresso.json'),
 }).project;
 const folder = path.resolve('build/idf-validation');
 fs.mkdirSync(folder, { recursive: true });
-// Use a fresh output directory so each check validates an ordinary untouched export.
-const exportParent = fs.mkdtempSync(path.join(folder, 'export-'));
-const exported = request({ op: 'export', project, path: exportParent });
 const python = process.env.IDF_PYTHON_ENV_PATH
   ? path.join(
       process.env.IDF_PYTHON_ENV_PATH,
@@ -37,14 +34,20 @@ const python = process.env.IDF_PYTHON_ENV_PATH
     ? 'python'
     : 'python3';
 const idf = path.join(idfPath, 'tools/idf.py');
-for (const args of [['set-target', project.target], ['build']]) {
-  execFileSync(python, [idf, ...args], {
-    cwd: exported.path,
-    stdio: 'inherit',
-    windowsHide: true,
-  });
+for (const target of [example.target, 'esp32p4']) {
+  const project = { ...example, target };
+  // Start from a fresh export for each target.
+  const exportParent = fs.mkdtempSync(path.join(folder, `${target}-`));
+  const exported = request({ op: 'export', project, path: exportParent });
+  for (const args of [['set-target', target], ['build']]) {
+    execFileSync(python, [idf, ...args], {
+      cwd: exported.path,
+      stdio: 'inherit',
+      windowsHide: true,
+    });
+  }
+  const binary = path.join(exported.path, 'build', `${project.name}.bin`);
+  if (!fs.existsSync(binary))
+    throw new Error(`Firmware was not produced for ${target}: ${binary}`);
+  console.log(`ESPresso export built for ${target}: ${binary}`);
 }
-const binary = path.join(exported.path, 'build', `${project.name}.bin`);
-if (!fs.existsSync(binary))
-  throw new Error(`Firmware was not produced: ${binary}`);
-console.log(`Unmodified ESPresso export built successfully: ${binary}`);

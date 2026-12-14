@@ -63,10 +63,11 @@ try {
   await setup.getByLabel('Project name', { exact: true }).fill('pressure-flow');
   await setup
     .getByLabel('ESP32 target', { exact: true })
-    .selectOption('esp32s3');
+    .selectOption({ label: 'ESP32-P4' });
   await setup
     .getByRole('button', { name: 'Apply settings', exact: true })
     .click();
+  await expect(page.locator('.backend-label')).toHaveText('ESP32-P4');
   await page
     .getByRole('button', { name: 'Task Drag onto canvas', exact: true })
     .click();
@@ -153,6 +154,12 @@ try {
   await expect(page.locator('.build-guide')).toContainText(
     `ESP-IDF found: ${sdk}`,
   );
+  await expect(page.locator('.build-guide')).toContainText(
+    'idf.py set-target esp32p4',
+  );
+  await expect(page.getByLabel('ESP32 target', { exact: true })).toHaveValue(
+    'esp32p4',
+  );
   await page
     .getByRole('button', { name: 'Open in VS Code', exact: true })
     .click();
@@ -174,6 +181,14 @@ try {
     ),
   );
   const producer = exported.nodes.find((n) => n.name === 'Pressure sensor');
+  assert.equal(exported.target, 'esp32p4');
+  assert.match(
+    fs.readFileSync(
+      path.join(root, 'pressure-flow/sdkconfig.defaults'),
+      'utf8',
+    ),
+    /^CONFIG_IDF_TARGET="esp32p4"$/m,
+  );
   const pressure = exported.nodes.find((n) => n.name === 'Pressure');
   const consumer = exported.nodes.find((n) => n.name === 'CAN');
   assert.equal(producer.symbol, 'pressure_sensor');
